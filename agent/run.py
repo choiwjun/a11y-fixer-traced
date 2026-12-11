@@ -34,6 +34,7 @@ def init_sentry(dsn: str | None, release: str):
         release=release,
         environment=os.environ.get("SENTRY_ENVIRONMENT", "demo"),
         traces_sample_rate=1.0,
+        debug=os.environ.get("SENTRY_DEBUG") == "1",
         data_collection={"gen_ai": {"inputs": True, "outputs": True}},
         # The agent creates its own gen_ai.chat spans; the automatic OpenAI spans would duplicate them.
         disabled_integrations=[OpenAIIntegration()],

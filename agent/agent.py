@@ -61,8 +61,10 @@ def _otel_messages(messages: list[dict]) -> list[dict]:
 
 
 class Fixer:
-    def __init__(self, client, model: str, provider: str, max_steps: int = 24, temperature: float = 0.0):
+    def __init__(self, client, model: str, provider: str, max_steps: int = 24, temperature: float = 0.0,
+                 verbose: bool = False):
         self.client = client
+        self.verbose = verbose
         self.model = model
         self.provider = provider
         self.max_steps = max_steps
@@ -139,12 +141,19 @@ class Fixer:
                 args = json.loads(raw)
                 result = run_tool(page, name, args)
                 span.set_attribute("gen_ai.tool.call.result", result)
+                self._say(f"  {name} {raw[:70]}", result)
                 return result, True
             except (ToolError, json.JSONDecodeError) as exc:
                 span.status = "error"
                 span.set_attribute("error.type", type(exc).__name__)
                 span.set_attribute("sentry.status.message", str(exc))
+                self._say(f"  {name} {raw[:70]}", f"ERROR: {exc}")
                 return f"ERROR: {exc}", False
+
+    def _say(self, call: str, result: str):
+        if self.verbose:
+            first = result.strip().splitlines()[0] if result.strip() else ""
+            print(f"{call}\n      -> {first[:90]}", flush=True)
 
     def turn(self, page: Page, user_text: str) -> TurnResult:
         """Run one user turn to the end (finish, no more tool calls, or the step limit)."""

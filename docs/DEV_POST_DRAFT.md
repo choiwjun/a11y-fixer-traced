@@ -16,9 +16,7 @@ One chat has two turns: "fix the checkout page" (10 violations), then "now the n
 (5 violations).
 
 Code: https://github.com/choiwjun/a11y-fixer-traced (MIT)
-Demo: it is a command-line agent, so there is no hosted page. The screenshots below are from the real
-Sentry project, and the raw logs of all six runs are in [`runs/`](https://github.com/choiwjun/a11y-fixer-traced/tree/main/runs).
-To run it yourself: `python -m agent.run --label v2 --model gpt-4o-mini` (setup in the README).
+Demo video (82 s, a live run and the same run in Sentry): https://github.com/choiwjun/a11y-fixer-traced/blob/main/docs/demo.mp4
 
 ## How I instrumented it
 

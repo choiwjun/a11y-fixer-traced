@@ -56,12 +56,13 @@ def main(argv=None):
     ap.add_argument("--model", default=os.environ.get("A11Y_MODEL", "gpt-4o-mini"))
     ap.add_argument("--max-steps", type=int, default=24)
     ap.add_argument("--pages", nargs="*", default=[t[0] for t in TURNS])
+    ap.add_argument("-v", "--verbose", action="store_true", help="print each tool call as it runs")
     args = ap.parse_args(argv)
 
     base_url = os.environ.get("OPENAI_BASE_URL")
     init_sentry(os.environ.get("SENTRY_DSN"), release=f"a11y-fixer@{args.label}")
     client = OpenAI(base_url=base_url) if base_url else OpenAI()
-    fixer = Fixer(client, args.model, provider_of(base_url), max_steps=args.max_steps)
+    fixer = Fixer(client, args.model, provider_of(base_url), max_steps=args.max_steps, verbose=args.verbose)
 
     conversation = f"conv_{uuid.uuid4().hex[:16]}"
     sentry_sdk.ai.set_conversation_id(conversation)
@@ -74,6 +75,8 @@ def main(argv=None):
 
     for name, text in [t for t in TURNS if t[0] in args.pages]:
         page = Page(name, (ROOT / "pages" / f"{name}.html").read_text())
+        if args.verbose:
+            print(f"\n> {text}", flush=True)
         with sentry_sdk.start_span(name=f"fix {name}", attributes={"sentry.op": "function"}):
             res = fixer.turn(page, text)
         (out_dir / f"{name}.html").write_text(page.html)

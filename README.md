@@ -7,6 +7,11 @@ The agent checks a page with axe-core (WCAG 2.2 AA), edits one element at a time
 when the page is clean. Every model call, tool call, token count and failed tool call lands in Sentry, and
 the two pages it fixes in one chat show up as one conversation.
 
+## Demo
+
+[docs/demo.mp4](docs/demo.mp4) (82 s): a live run with `-v`, then the same run in Sentry (Agents dashboard, Conversations, Timeline).
+Its log is [`runs/demo.jsonl`](runs/demo.jsonl).
+
 ## Trace shape
 
 ```
@@ -47,7 +52,7 @@ uv venv .venv && uv pip install --python .venv/bin/python sentry-sdk==3.1.0 open
 export SENTRY_DSN=...            # your Sentry project DSN
 export OPENAI_API_KEY=...        # any OpenAI-compatible endpoint
 export OPENAI_BASE_URL=...       # optional, e.g. https://openrouter.ai/api/v1
-.venv/bin/python -m agent.run --label v1 --model gpt-4o-mini
+.venv/bin/python -m agent.run --label v1 --model gpt-4o-mini   # add -v to print each tool call
 ```
 
 Each run writes the fixed pages to `out/<label>/` and one row per turn to `runs/<label>.jsonl`

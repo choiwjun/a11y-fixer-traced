@@ -1,17 +1,13 @@
-// One-shot accessibility helper. Reads a JSON request on stdin, writes a JSON reply on stdout.
+// Accessibility helper. Keeps one browser open and answers one JSON request per stdin line
+// with one JSON reply line on stdout, until stdin closes.
 //   {"op":"check","html":"..."}                                   -> {"violations":[...]}
 //   {"op":"patch","html":"...","selector":"...","replacement":"..."} -> {"html":"..."} or {"error":"..."}
 //   {"op":"setattr","html":"...","selector":"...","name":"...","value":"..."} -> {"html":"..."} or {"error":"..."}
 import { chromium } from 'playwright';
 import axe from 'axe-core';
+import readline from 'node:readline';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
-
-const readStdin = async () => {
-  let s = '';
-  for await (const chunk of process.stdin) s += chunk;
-  return JSON.parse(s);
-};
 
 async function check(page) {
   await page.addScriptTag({ content: axe.source });
@@ -63,16 +59,31 @@ async function setAttr(page, selector, name, value) {
   }, [selector, name, value]);
 }
 
-const req = await readStdin();
+async function handle(browser, req) {
+  const page = await browser.newPage();
+  try {
+    await page.setContent(req.html, { waitUntil: 'load' });
+    return req.op === 'check' ? { violations: await check(page) }
+      : req.op === 'patch' ? await patch(page, req.selector, req.replacement)
+      : req.op === 'setattr' ? await setAttr(page, req.selector, req.name, req.value)
+      : { error: `unknown op ${req.op}` };
+  } finally {
+    await page.close();
+  }
+}
+
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage();
-  await page.setContent(req.html, { waitUntil: 'load' });
-  const out = req.op === 'check' ? { violations: await check(page) }
-    : req.op === 'patch' ? await patch(page, req.selector, req.replacement)
-    : req.op === 'setattr' ? await setAttr(page, req.selector, req.name, req.value)
-    : { error: `unknown op ${req.op}` };
-  process.stdout.write(JSON.stringify(out));
+  for await (const line of readline.createInterface({ input: process.stdin })) {
+    if (!line.trim()) continue;
+    let out;
+    try {
+      out = await handle(browser, JSON.parse(line));
+    } catch (e) {
+      out = { fatal: String(e && e.message || e) };
+    }
+    process.stdout.write(JSON.stringify(out) + '\n');
+  }
 } finally {
   await browser.close();
 }

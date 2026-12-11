@@ -1,7 +1,9 @@
 """The page the agent works on, and the tools it can call."""
+import atexit
 import json
 import pathlib
 import subprocess
+import threading
 
 CHECKER = pathlib.Path(__file__).resolve().parent.parent / "checker" / "check.mjs"
 
@@ -10,11 +12,36 @@ class ToolError(Exception):
     """A tool call the agent made that could not be carried out."""
 
 
-def _checker(request: dict) -> dict:
-    out = subprocess.run(
-        ["node", str(CHECKER)], input=json.dumps(request), capture_output=True, text=True, timeout=60, check=True
-    )
-    return json.loads(out.stdout)
+class _Checker:
+    """One long-lived Node process with one browser. Starting Chromium per call cost ~0.6 s each."""
+
+    def __init__(self):
+        self.proc = None
+        self.lock = threading.Lock()
+
+    def __call__(self, request: dict) -> dict:
+        with self.lock:
+            if self.proc is None or self.proc.poll() is not None:
+                self.proc = subprocess.Popen(["node", str(CHECKER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                             text=True, bufsize=1)
+            self.proc.stdin.write(json.dumps(request) + "\n")
+            self.proc.stdin.flush()
+            line = self.proc.stdout.readline()
+        if not line:
+            raise RuntimeError("accessibility checker exited")
+        reply = json.loads(line)
+        if "fatal" in reply:
+            raise RuntimeError(f"accessibility checker failed: {reply['fatal']}")
+        return reply
+
+    def close(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.stdin.close()
+            self.proc.wait(timeout=10)
+
+
+_checker = _Checker()
+atexit.register(_checker.close)
 
 
 class Page:

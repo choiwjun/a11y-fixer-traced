@@ -51,7 +51,25 @@ export OPENAI_BASE_URL=...       # optional, e.g. https://openrouter.ai/api/v1
 ```
 
 Each run writes the fixed pages to `out/<label>/` and one row per turn to `runs/<label>.jsonl`
-(violations before/after, steps, tool errors, tokens, seconds).
+(violations before/after, steps, tool errors, tokens, seconds). Set `SENTRY_ENVIRONMENT` to tell runs
+apart in Sentry and `SENTRY_DEBUG=1` to see what the SDK sends.
+
+`python3 tools/compare.py v1 v2` prints a median table over `runs/v1*.jsonl` and `runs/v2*.jsonl`.
+
+## What the traces changed (v1 → v2)
+
+Three real runs of each version, gpt-4o-mini, both pages fixed to 0 violations every time.
+
+1. **Turn 2 carried turn 1.** The newsletter turn's first chat span started at 2,642 input tokens: the
+   checkout page's markup and tool results, irrelevant to the new page. v2 starts each turn from the
+   earlier turns' user text and final summary only: first chat of turn 2 is 368–377 tokens, and the
+   newsletter turns used 20,783 input tokens instead of 65,314 (same step counts).
+2. **Every edit launched a browser.** `execute_tool set_attribute` averaged 670 ms over 44 calls (29.5 s
+   of 97.0 s agent time). The checker is now one long-lived Chromium: `set_attribute` 72 ms,
+   `check_page` 992 ms → 344 ms.
+
+Totals over three runs: agent time 97.0 s → 55.4 s, input tokens 102,970 → 52,932, model time about the
+same (46.1 s → 44.6 s). `python3 tools/compare.py v1 v2` prints per-page medians from `runs/`.
 
 ## Tests
 

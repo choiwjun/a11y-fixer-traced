@@ -86,6 +86,12 @@ class TraceTest(unittest.TestCase):
         first = self.by_op("gen_ai.invoke_agent")[0]["attributes"]["gen_ai.input.messages"]
         self.assertEqual(json.loads(first)[0]["role"], "user")
 
+    def test_new_turn_carries_summary_not_tool_traffic(self):
+        # Request 4 is the newsletter turn's first model call.
+        msgs = self.model.requests[3]["messages"]
+        self.assertEqual([m["role"] for m in msgs], ["system", "user", "assistant", "user"])
+        self.assertEqual(msgs[2]["content"], "Named the remove button.")
+
     def test_broken_tool_calls_are_errors(self):
         tools = self.by_op("gen_ai.execute_tool")
         failed = [s for s in tools if s["status"] == "error"]

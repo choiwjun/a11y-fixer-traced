@@ -69,6 +69,10 @@ class Fixer:
         self.temperature = temperature
         self.tools = [{"type": "function", "function": t} for t in TOOL_SPECS]
         self.messages: list[dict] = [{"role": "system", "content": SYSTEM}]
+        # Earlier turns as (user text, final summary). Their tool traffic is about another page, so a new
+        # turn starts from these short pairs instead of the full transcript (v1 traces: turn 2 began at
+        # 2,642 input tokens, all of it the checkout page's markup and tool results).
+        self.history: list[tuple[str, str]] = []
 
     def _chat(self):
         with sentry_sdk.start_span(
@@ -144,6 +148,9 @@ class Fixer:
 
     def turn(self, page: Page, user_text: str) -> TurnResult:
         """Run one user turn to the end (finish, no more tool calls, or the step limit)."""
+        self.messages = [{"role": "system", "content": SYSTEM}]
+        for said, done in self.history:
+            self.messages += [{"role": "user", "content": said}, {"role": "assistant", "content": done}]
         self.messages.append({"role": "user", "content": user_text})
         before = len(page.violations())
         t0 = time.monotonic()
@@ -192,5 +199,6 @@ class Fixer:
             if not finished and steps >= self.max_steps:
                 span.status = "error"
                 span.set_attribute("error.type", "StepLimitReached")
+        self.history.append((user_text, summary or "Stopped before finishing."))
         return TurnResult(finished, summary, steps, errors, tin, tout, round(time.monotonic() - t0, 2),
                           before, after, used)

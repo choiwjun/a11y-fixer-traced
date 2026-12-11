@@ -1,53 +1,94 @@
 <!--
-DRAFT. Not published. Every number and finding below must come from a real Sentry trace.
-Sections marked TODO stay empty until the real runs exist. Do not fill them from guesses.
-Publishing is done by the user on DEV with the #sentrychallenge tag and the official template.
+DRAFT. Not published. Every number below comes from the real Sentry project (environments v1 and v2,
+three runs each, 2026-12-11) or from runs/*.jsonl. Publishing is done by the user on DEV with the
+#sentrychallenge tag and the official template. Code and demo links stay TODO until the repo is public.
 -->
 
-# I traced an agent that fixes accessibility bugs, and Sentry showed me where it wasted its tokens
+# I traced an agent that fixes accessibility bugs, and Sentry showed me where it wasted its time
 
 ## What I built
 
-A11y Fixer is a small tool-calling agent. You give it a web page; it runs axe-core (WCAG 2.2 AA),
-edits one element at a time, checks again, and stops when the page is clean. Five tools:
+A11y Fixer is a small tool-calling agent. You give it a web page. It runs axe-core (WCAG 2.2 AA), edits
+one element at a time, checks again, and stops when the page is clean. It has five tools:
 `check_page`, `read_page`, `replace_element`, `set_attribute`, `finish`.
+
+One chat has two turns: "fix the checkout page" (10 violations), then "now the newsletter page"
+(5 violations).
 
 Code: TODO (public repo link)
 Demo: TODO (video or link)
 
 ## How I instrumented it
 
-- One `gen_ai.invoke_agent` span per user turn, with `gen_ai.chat` and `gen_ai.execute_tool` children
-  following Sentry's manual instrumentation conventions.
-- `sentry_sdk.ai.set_conversation_id()` once per chat, so both turns (checkout, then newsletter) appear
-  as one conversation.
-- Rejected tool calls (wrong selector, bad HTML) end their span with `status=error` and `error.type`.
-- The automatic OpenAI integration is disabled so model spans are not duplicated.
+- One `gen_ai.invoke_agent` span per user turn, with `gen_ai.chat` and `gen_ai.execute_tool` children,
+  following Sentry's manual instrumentation conventions for Python (SDK 3.1.0).
+- `sentry_sdk.ai.set_conversation_id()` once per chat, so both turns show up as one conversation.
+- A tool call the page rejects (a selector that matches 0 or 2+ elements, invalid HTML) ends its span
+  with `status=error` and `error.type=ToolError`.
+- The automatic OpenAI integration is off, so model spans are not counted twice.
 
 ## Run 1: what the traces showed
 
-TODO from real traces only:
-- Tokens per turn and where they went (screenshot: Conversations detail)
-- Broken tool calls (screenshot: Tool Errors widget, one failing span)
-- Latency split: model vs. tools (screenshot: trace waterfall)
+gpt-4o-mini fixed every violation on both pages in all three runs, with zero tool errors. The output was
+fine. The traces showed two problems in how it got there.
+
+**1. The second turn was paying for the first.** In the newsletter turn, the first `chat` span started
+at 2,642 input tokens (2,741 and 2,713 in the other runs). The newsletter page is small. Those tokens
+were the checkout page's markup and tool results, still in the message list, and every later call in the
+turn paid for them again.
+
+TODO screenshot: the conversation, chat spans of turn 2 with input tokens.
+
+**2. Every edit started a browser.** `execute_tool set_attribute` averaged 670 ms over 44 calls. That is
+29.5 s of the 97.0 s the agent spent across three runs, just setting attributes. `check_page` averaged
+992 ms. These two tools alone took 45.4 s, 47% of agent time. The cause was the checker: one Node
+process and one Chromium launch per tool call.
+
+TODO screenshot: trace waterfall of one turn, many ~0.7 s set_attribute spans.
 
 ## What I changed
 
-TODO: each change tied to one trace finding.
+1. **Each turn starts from summaries, not transcripts.** A new turn now gets the system prompt, earlier
+   turns as (user text, final summary) pairs, and the new request. Tool traffic about another page
+   stays out.
+2. **One browser for the whole run.** The checker keeps one Chromium open and answers one JSON request
+   per line. Edits still go through the browser, so selectors and the one-element rule work as before.
+
+Both changes have tests: a scripted model and a local Sentry sink check the span tree, and that turn 2's
+first request holds no tool messages from turn 1.
 
 ## Run 2: before and after
 
-| Metric | Run 1 | Run 2 |
-|---|---|---|
-| Input tokens per page | TODO | TODO |
-| Tool errors | TODO | TODO |
-| Steps | TODO | TODO |
-| Seconds | TODO | TODO |
-| Violations left | TODO | TODO |
-| Estimated cost | TODO | TODO |
+Three runs each, same model, same pages, numbers from Sentry span queries.
+
+| Metric | v1 (3 runs) | v2 (3 runs) | Change |
+|---|---|---|---|
+| Violations left | 0 / 0 / 0 | 0 / 0 / 0 | same |
+| Tool errors | 0 | 0 | same |
+| First turn-2 chat, input tokens | 2,642 / 2,741 / 2,713 | 368 / 372 / 377 | −86% |
+| Newsletter turn, input tokens (steps) | 65,314 (5, 7, 7) | 20,783 (7, 5, 7) | −68% |
+| Input tokens, all chat spans | 102,970 | 52,932 | −49% |
+| Estimated model cost (Sentry) | $0.0098 | $0.0061 | −38% |
+| `set_attribute`, average | 670 ms | 72 ms | −89% |
+| `check_page`, average | 992 ms | 344 ms | −65% |
+| Agent time, all `invoke_agent` spans | 97.0 s | 55.4 s | −43% |
+| Model time, all `chat` spans | 46.1 s | 44.6 s | about the same |
+
+Model time did not change, which is what I expected: neither fix touched the model. The savings are all
+context size and tool latency.
+
+One honest caveat: the model is not fully deterministic. Checkout took 5 steps in some runs and 7 in
+others, in both versions. Checkout is the first turn, so fix 1 does not touch it: its tokens went from
+37,656 to 32,149 only because v1 had two 7-step runs and v2 had one. The newsletter row is the fair
+comparison: the same step counts (one 5-step run, two 7-step runs) in both versions.
+
+The traces also show things I did not fix. The decorative banner got descriptive alt text instead of
+`alt=""`, and the checkbox got the label "Consent to receive email" while the visible text says "I agree
+to receive email". axe passes both; a person would not.
 
 ## Bonus
 
-- Conversations: TODO screenshot
-- Broken tool calls: TODO
-- Wasted tokens: TODO
+- Conversations: both turns of each run appear as one conversation. TODO screenshot.
+- Tool errors: none of the six real runs produced one. The error path (`status=error`,
+  `error.type=ToolError`) is covered by tests with a scripted model that sends a bad selector.
+- Wasted tokens: the turn-2 carry-over above, 44,531 input tokens across three newsletter turns.

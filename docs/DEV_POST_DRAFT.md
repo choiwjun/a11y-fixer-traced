@@ -92,7 +92,9 @@ says "I agree to receive email". axe passes both; a careful reviewer would not.
 
 ## Bonus
 
-- Conversations: both turns of each run appear as one conversation. TODO screenshot.
+- Conversations: both turns of each run appear as one conversation, with its messages, tools and errors.
+
+  ![v2 conversations in Sentry: one per run, 0 errors](img/05-v2-conversations.png)
 - Tool errors: none of the six real runs produced one. The error path (`status=error`,
   `error.type=ToolError`) is covered by tests with a scripted model that sends a bad selector.
 - Wasted tokens: the turn-2 carry-over above, 44,531 input tokens across three newsletter turns.

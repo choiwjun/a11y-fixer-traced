@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Demo page with deliberate accessibility bugs. Fixed only by the agent. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout · Lumen Audio</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; color: #222; background: #fff; }
+  header, main, footer { max-width: 680px; margin: 0 auto; padding: 16px; }
+  nav a { margin-right: 12px; color: #0b5394; }
+  .field { display: block; margin-top: 12px; }
+  input, select { font-size: 16px; padding: 6px; width: 100%; max-width: 320px; box-sizing: border-box; }
+  button { font-size: 16px; padding: 8px 14px; margin-top: 12px; background: #0b5394; color: #fff; border: 0; }
+  .icon { padding: 6px; background: #eee; color: #222; }
+  .fine { color: #aaa; font-size: 13px; }
+  .card { border: 1px solid #ddd; padding: 12px; margin-top: 16px; }
+  .items li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='32'%3E%3Crect width='120' height='32' fill='%230b5394'/%3E%3C/svg%3E" width="120" height="32"></a>
+  <nav>
+    <a href="/shop">Shop</a>
+    <a href="/help">Help</a>
+    <a href="/cart"><svg width="20" height="20"><circle cx="10" cy="10" r="8" fill="#0b5394"/></svg></a>
+  </nav>
+</header>
+<main>
+  <h1>Checkout</h1>
+
+  <section class="card">
+    <h2>Your order</h2>
+    <ul class="items">
+      <li><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23333'/%3E%3C/svg%3E" width="48" height="48"> Wireless headphones · $35.00</li>
+      <li><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23666'/%3E%3C/svg%3E" width="48" height="48"> Carry case · $9.00</li>
+    </ul>
+    <button type="button" class="icon"><svg width="16" height="16"><path d="M2 2 L14 14 M14 2 L2 14" stroke="#222"/></svg></button>
+  </section>
+
+  <section class="card">
+    <h2>Shipping</h2>
+    <label class="field" for="name">Full name</label>
+    <input id="name" autocomplete="name">
+    <div class="field">Email</div>
+    <input id="email" type="email">
+    <div class="field">Country</div>
+    <select id="country"><option>Poland</option><option>Korea</option><option>United States</option></select>
+  </section>
+
+  <section class="card">
+    <h2>Payment</h2>
+    <input id="card" inputmode="numeric" placeholder="Card number">
+    <p class="fine">We never store your full card number.</p>
+    <button type="button" id="pay">Pay $44.00</button>
+  </section>
+</main>
+<footer>
+  <p class="fine">© 2026 Lumen Audio · <a href="/privacy">Privacy</a></p>
+</footer>
+</body>
+</html>

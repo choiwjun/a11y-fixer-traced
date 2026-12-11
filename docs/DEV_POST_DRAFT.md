@@ -27,24 +27,26 @@ Demo: TODO (video or link)
   with `status=error` and `error.type=ToolError`.
 - The automatic OpenAI integration is off, so model spans are not counted twice.
 
+![Sentry's AI Agents dashboard for the v1 and v2 runs](img/01-agents-dashboard.png)
+
 ## Run 1: what the traces showed
 
-gpt-4o-mini fixed every violation on both pages in all three runs, with zero tool errors. The output was
-fine. The traces showed two problems in how it got there.
+gpt-4o-mini fixed every violation on both pages in all three runs, with zero tool errors. By axe's measure
+the job was done. The traces showed two problems in how it got there.
 
 **1. The second turn was paying for the first.** In the newsletter turn, the first `chat` span started
 at 2,642 input tokens (2,741 and 2,713 in the other runs). The newsletter page is small. Those tokens
 were the checkout page's markup and tool results, still in the message list, and every later call in the
 turn paid for them again.
 
-TODO screenshot: the conversation, chat spans of turn 2 with input tokens.
+![v1, newsletter turn: the first chat span is already 2.7K input tokens](img/03-v1-newsletter-turn.png)
 
 **2. Every edit started a browser.** `execute_tool set_attribute` averaged 670 ms over 44 calls. That is
 29.5 s of the 97.0 s the agent spent across three runs, just setting attributes. `check_page` averaged
 992 ms. These two tools alone took 45.4 s, 47% of agent time. The cause was the checker: one Node
 process and one Chromium launch per tool call.
 
-TODO screenshot: trace waterfall of one turn, many ~0.7 s set_attribute spans.
+![v1, checkout turn: each set_attribute span takes 640–870 ms](img/02-v1-checkout-edits.png)
 
 ## What I changed
 
@@ -60,6 +62,8 @@ first request holds no tool messages from turn 1.
 ## Run 2: before and after
 
 Three runs each, same model, same pages, numbers from Sentry span queries.
+
+![v2, the same newsletter turn: 377 input tokens, set_attribute ~55–61 ms](img/04-v2-newsletter-turn.png)
 
 | Metric | v1 (3 runs) | v2 (3 runs) | Change |
 |---|---|---|---|
@@ -83,8 +87,8 @@ others, in both versions. Checkout is the first turn, so fix 1 does not touch it
 comparison: the same step counts (one 5-step run, two 7-step runs) in both versions.
 
 The traces also show things I did not fix. The decorative banner got descriptive alt text instead of
-`alt=""`, and the checkbox got the label "Consent to receive email" while the visible text says "I agree
-to receive email". axe passes both; a person would not.
+`alt=""`, and in some runs the checkbox got the label "Consent to receive email" while the visible text
+says "I agree to receive email". axe passes both; a careful reviewer would not.
 
 ## Bonus
 

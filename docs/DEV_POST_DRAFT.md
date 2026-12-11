@@ -1,7 +1,7 @@
 <!--
 DRAFT. Not published. Every number below comes from the real Sentry project (environments v1 and v2,
 three runs each, 2026-12-11) or from runs/*.jsonl. Publishing is done by the user on DEV with the
-#sentrychallenge tag and the official template. Code and demo links stay TODO until the repo is public.
+#sentrychallenge tag and the official template. Images use absolute raw.githubusercontent.com URLs so the same text pastes into DEV.
 -->
 
 # I traced an agent that fixes accessibility bugs, and Sentry showed me where it wasted its time
@@ -15,8 +15,10 @@ one element at a time, checks again, and stops when the page is clean. It has fi
 One chat has two turns: "fix the checkout page" (10 violations), then "now the newsletter page"
 (5 violations).
 
-Code: TODO (public repo link)
-Demo: TODO (video or link)
+Code: https://github.com/choiwjun/a11y-fixer-traced (MIT)
+Demo: it is a command-line agent, so there is no hosted page. The screenshots below are from the real
+Sentry project, and the raw logs of all six runs are in [`runs/`](https://github.com/choiwjun/a11y-fixer-traced/tree/main/runs).
+To run it yourself: `python -m agent.run --label v2 --model gpt-4o-mini` (setup in the README).
 
 ## How I instrumented it
 
@@ -27,7 +29,7 @@ Demo: TODO (video or link)
   with `status=error` and `error.type=ToolError`.
 - The automatic OpenAI integration is off, so model spans are not counted twice.
 
-![Sentry's AI Agents dashboard for the v1 and v2 runs](img/01-agents-dashboard.png)
+![Sentry's AI Agents dashboard for the v1 and v2 runs](https://raw.githubusercontent.com/choiwjun/a11y-fixer-traced/main/docs/img/01-agents-dashboard.png)
 
 ## Run 1: what the traces showed
 
@@ -39,14 +41,14 @@ at 2,642 input tokens (2,741 and 2,713 in the other runs). The newsletter page i
 were the checkout page's markup and tool results, still in the message list, and every later call in the
 turn paid for them again.
 
-![v1, newsletter turn: the first chat span is already 2.7K input tokens](img/03-v1-newsletter-turn.png)
+![v1, newsletter turn: the first chat span is already 2.7K input tokens](https://raw.githubusercontent.com/choiwjun/a11y-fixer-traced/main/docs/img/03-v1-newsletter-turn.png)
 
 **2. Every edit started a browser.** `execute_tool set_attribute` averaged 670 ms over 44 calls. That is
 29.5 s of the 97.0 s the agent spent across three runs, just setting attributes. `check_page` averaged
 992 ms. These two tools alone took 45.4 s, 47% of agent time. The cause was the checker: one Node
 process and one Chromium launch per tool call.
 
-![v1, checkout turn: each set_attribute span takes 640–870 ms](img/02-v1-checkout-edits.png)
+![v1, checkout turn: each set_attribute span takes 640–870 ms](https://raw.githubusercontent.com/choiwjun/a11y-fixer-traced/main/docs/img/02-v1-checkout-edits.png)
 
 ## What I changed
 
@@ -63,7 +65,7 @@ first request holds no tool messages from turn 1.
 
 Three runs each, same model, same pages, numbers from Sentry span queries.
 
-![v2, the same newsletter turn: 377 input tokens, set_attribute ~55–61 ms](img/04-v2-newsletter-turn.png)
+![v2, the same newsletter turn: 377 input tokens, set_attribute ~55–61 ms](https://raw.githubusercontent.com/choiwjun/a11y-fixer-traced/main/docs/img/04-v2-newsletter-turn.png)
 
 | Metric | v1 (3 runs) | v2 (3 runs) | Change |
 |---|---|---|---|
@@ -94,7 +96,7 @@ says "I agree to receive email". axe passes both; a careful reviewer would not.
 
 - Conversations: both turns of each run appear as one conversation, with its messages, tools and errors.
 
-  ![v2 conversations in Sentry: one per run, 0 errors](img/05-v2-conversations.png)
+  ![v2 conversations in Sentry: one per run, 0 errors](https://raw.githubusercontent.com/choiwjun/a11y-fixer-traced/main/docs/img/05-v2-conversations.png)
 - Tool errors: none of the six real runs produced one. The error path (`status=error`,
   `error.type=ToolError`) is covered by tests with a scripted model that sends a bad selector.
 - Wasted tokens: the turn-2 carry-over above, 44,531 input tokens across three newsletter turns.
